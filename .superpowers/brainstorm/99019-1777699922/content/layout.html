@@ -1,0 +1,39 @@
+<h2>How should the two panels be arranged?</h2>
+<p class="subtitle">The PCA scatter plot on one side, protein 3D viewer on the other. Which layout fits your screen best?</p>
+
+<div class="cards">
+
+  <div class="card" data-choice="side-by-side" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#1a1a2e;padding:12px;border-radius:6px;display:flex;gap:8px;height:120px">
+      <div style="flex:1;background:#16213e;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#e0e0e0;font-size:11px">PCA Graph</div>
+      <div style="flex:1;background:#0f3460;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#e0e0e0;font-size:11px">3D Protein</div>
+    </div>
+    <div class="card-body">
+      <h3>A — Side by Side (50/50)</h3>
+      <p>Both panels visible at once, equal width. Best if you have a wide monitor.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="wide-pca" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#1a1a2e;padding:12px;border-radius:6px;display:flex;gap:8px;height:120px">
+      <div style="flex:2;background:#16213e;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#e0e0e0;font-size:11px">PCA Graph (wider)</div>
+      <div style="flex:1;background:#0f3460;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#e0e0e0;font-size:11px">3D Protein</div>
+    </div>
+    <div class="card-body">
+      <h3>B — 60/40 PCA-dominant</h3>
+      <p>PCA graph stays the hero. Protein viewer is secondary, smaller panel on the right.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="stacked" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#1a1a2e;padding:12px;border-radius:6px;display:flex;flex-direction:column;gap:8px;height:120px">
+      <div style="flex:1;background:#16213e;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#e0e0e0;font-size:11px">PCA Graph (top)</div>
+      <div style="flex:1;background:#0f3460;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#e0e0e0;font-size:11px">3D Protein (bottom)</div>
+    </div>
+    <div class="card-body">
+      <h3>C — Stacked vertically</h3>
+      <p>PCA on top, protein below. Better for narrower/portrait screens.</p>
+    </div>
+  </div>
+
+</div>

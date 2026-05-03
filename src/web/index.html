@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HA-Pep-1 PCA Animation</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://3dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
+</head>
+<body>
+    <header>
+        <h1>HA-Pep-1 PCA Sonification</h1>
+        <button id="theme-toggle">🌙 Dark</button>
+    </header>
+    <main>
+        <div class="panels">
+            <div id="pca-container">
+                <!-- SVG Canvas will be injected here by D3 -->
+            </div>
+            <div id="protein-container">
+                <!-- 3Dmol viewer will be injected here -->
+            </div>
+        </div>
+        <div id="controls-container">
+            <button id="play-pause-btn">Play</button>
+            <div class="slider-container">
+                <label for="time-slider">Frame: <span id="frame-display">0</span></label>
+                <input type="range" id="time-slider" min="0" max="100" value="0">
+            </div>
+            <div class="tempo-container">
+                <label for="tempo-select">Tempo:</label>
+                <select id="tempo-select">
+                    <option value="1">1x</option>
+                    <option value="2">2x</option>
+                    <option value="5" selected>5x</option>
+                    <option value="10">10x</option>
+                    <option value="20">20x</option>
+                    <option value="50">50x</option>
+                </select>
+            </div>
+            <div class="sound-mode-container">
+                <label for="sound-mode-select">Sound Mode:</label>
+                <select id="sound-mode-select">
+                    <option value="none" selected>None</option>
+                    <option value="arrangement">Arrangement</option>
+                </select>
+            </div>
+        </div>
+    </main>
+    <script type="module" src="app.js"></script>
+</body>
+</html>
