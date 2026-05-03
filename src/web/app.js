@@ -21,6 +21,11 @@ async function tryFetchData() {
     }
 }
 
+function hideViz() {
+    document.getElementById('controls-container').style.display = 'none';
+    document.querySelector('.panels').style.display = 'none';
+}
+
 async function initVisualization(pcaData, proteinFrames, pdbText) {
     document.getElementById('controls-container').style.display = '';
     document.querySelector('.panels').style.display = '';
@@ -41,8 +46,7 @@ async function initVisualization(pcaData, proteinFrames, pdbText) {
 }
 
 async function init() {
-    document.getElementById('controls-container').style.display = 'none';
-    document.querySelector('.panels').style.display = 'none';
+    hideViz();
 
     const uploadPanel = new UploadPanel('upload-container', async () => {
         const data = await tryFetchData();
@@ -50,6 +54,11 @@ async function init() {
     });
 
     uploadPanel.show();
+
+    document.getElementById('load-sim-btn').addEventListener('click', () => {
+        hideViz();
+        uploadPanel.show();
+    });
 }
 
 document.addEventListener('DOMContentLoaded', init);

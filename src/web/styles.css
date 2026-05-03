@@ -178,12 +178,13 @@ button:hover {
 }
 
 .upload-panel {
-    background: var(--bg-secondary, #1e1e1e);
-    border: 1px solid var(--border-color, #333);
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 8px;
     padding: 2rem;
-    max-width: 480px;
+    max-width: 520px;
     width: 100%;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
 }
 
 .upload-panel h2 {
@@ -243,19 +244,43 @@ button:hover {
     font-size: 0.9rem;
 }
 
+.upload-panel select {
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.9rem;
+}
+
+#load-sim-btn {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background-color: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: normal;
+}
+
+#load-sim-btn:hover {
+    background-color: var(--bg);
+}
+
 .upload-status--hidden  { display: none; }
 
 .upload-status--running {
-    background: var(--bg-secondary, #2a2a2a);
+    background: var(--bg);
     border-left: 3px solid #f0a500;
 }
 
 .upload-status--done {
-    background: var(--bg-secondary, #2a2a2a);
+    background: var(--bg);
     border-left: 3px solid #4caf50;
 }
 
 .upload-status--error {
-    background: var(--bg-secondary, #2a2a2a);
+    background: var(--bg);
     border-left: 3px solid #e53935;
 }

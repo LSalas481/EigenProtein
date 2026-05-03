@@ -26,6 +26,21 @@ export class UploadPanel {
         return field;
     }
 
+    _makeInlineField(id, labelText, inputFn) {
+        const field = document.createElement('div');
+        field.className = 'upload-field upload-field--inline';
+
+        const label = document.createElement('label');
+        label.htmlFor = id;
+        label.textContent = labelText;
+
+        const input = inputFn(id);
+
+        field.appendChild(label);
+        field.appendChild(input);
+        return field;
+    }
+
     _render() {
         const panel = document.createElement('div');
         panel.className = 'upload-panel';
@@ -45,23 +60,40 @@ export class UploadPanel {
         form.appendChild(this._makeFileField('pdb-input', 'PDB Topology File', '.pdb'));
         form.appendChild(this._makeFileField('dcd-input', 'DCD Trajectory File', '.dcd'));
 
-        const kField = document.createElement('div');
-        kField.className = 'upload-field upload-field--inline';
+        // Clustering type
+        form.appendChild(this._makeInlineField('clustering-type', 'Clustering Algorithm', (id) => {
+            const sel = document.createElement('select');
+            sel.id = id;
+            [['kmeans', 'K-Means'], ['bisecting', 'Bisecting K-Means']].forEach(([val, txt]) => {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = txt;
+                sel.appendChild(opt);
+            });
+            return sel;
+        }));
 
-        const kLabel = document.createElement('label');
-        kLabel.htmlFor = 'k-input';
-        kLabel.textContent = 'K-Means Clusters (2–10)';
+        // k clusters
+        form.appendChild(this._makeInlineField('k-input', 'Clusters (k)', (id) => {
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.id = id;
+            input.min = '2';
+            input.max = '10';
+            input.value = '5';
+            return input;
+        }));
 
-        const kInput = document.createElement('input');
-        kInput.type = 'number';
-        kInput.id = 'k-input';
-        kInput.min = '2';
-        kInput.max = '10';
-        kInput.value = '5';
-
-        kField.appendChild(kLabel);
-        kField.appendChild(kInput);
-        form.appendChild(kField);
+        // Random state
+        form.appendChild(this._makeInlineField('random-state', 'Random State (blank = random)', (id) => {
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.id = id;
+            input.min = '0';
+            input.placeholder = 'random';
+            input.style.width = '7rem';
+            return input;
+        }));
 
         this.submitBtn = document.createElement('button');
         this.submitBtn.type = 'submit';
@@ -86,6 +118,8 @@ export class UploadPanel {
         const pdb = document.getElementById('pdb-input').files[0];
         const dcd = document.getElementById('dcd-input').files[0];
         const k   = document.getElementById('k-input').value;
+        const clusteringType = document.getElementById('clustering-type').value;
+        const randomState    = document.getElementById('random-state').value;
 
         if (!pdb || !dcd) {
             this._setStatus('Please select both a PDB and a DCD file.', 'error');
@@ -99,6 +133,8 @@ export class UploadPanel {
         fd.append('pdb_file', pdb);
         fd.append('dcd_file', dcd);
         fd.append('k_clusters', k);
+        fd.append('clustering_type', clusteringType);
+        fd.append('random_state', randomState);
 
         try {
             const res  = await fetch('/api/upload', { method: 'POST', body: fd });
