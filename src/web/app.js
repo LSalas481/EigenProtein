@@ -49,13 +49,7 @@ async function init() {
         if (data) await initVisualization(data.pcaData, data.proteinFrames, data.pdbText);
     });
 
-    const data = await tryFetchData();
-    if (data) {
-        uploadPanel.hide();
-        await initVisualization(data.pcaData, data.proteinFrames, data.pdbText);
-    } else {
-        uploadPanel.show();
-    }
+    uploadPanel.show();
 }
 
 document.addEventListener('DOMContentLoaded', init);

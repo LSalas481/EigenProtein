@@ -66,7 +66,7 @@ export class UploadPanel {
         this.submitBtn = document.createElement('button');
         this.submitBtn.type = 'submit';
         this.submitBtn.id = 'upload-submit-btn';
-        this.submitBtn.textContent = 'Run Analysis';
+        this.submitBtn.textContent = 'Generate Simulation';
         form.appendChild(this.submitBtn);
 
         panel.appendChild(form);
