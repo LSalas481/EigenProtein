@@ -61,6 +61,8 @@ export class UploadPanel {
         form.appendChild(this._makeFileField('dcd-input', 'DCD Trajectory File', '.dcd'));
 
         // Clustering type
+        const clusterLabels = { kmeans: 'K-Means Clusters (2–10)', bisecting: 'Bisecting K-Means Clusters (2–10)' };
+
         form.appendChild(this._makeInlineField('clustering-type', 'Clustering Algorithm', (id) => {
             const sel = document.createElement('select');
             sel.id = id;
@@ -70,11 +72,14 @@ export class UploadPanel {
                 opt.textContent = txt;
                 sel.appendChild(opt);
             });
+            sel.addEventListener('change', () => {
+                document.getElementById('k-label').textContent = clusterLabels[sel.value];
+            });
             return sel;
         }));
 
-        // k clusters
-        form.appendChild(this._makeInlineField('k-input', 'Clusters (k)', (id) => {
+        // k clusters — label text tracks clustering type selection
+        const kField = this._makeInlineField('k-input', clusterLabels['kmeans'], (id) => {
             const input = document.createElement('input');
             input.type = 'number';
             input.id = id;
@@ -82,7 +87,9 @@ export class UploadPanel {
             input.max = '10';
             input.value = '5';
             return input;
-        }));
+        });
+        kField.querySelector('label').id = 'k-label';
+        form.appendChild(kField);
 
         // Random state
         form.appendChild(this._makeInlineField('random-state', 'Random State (blank = random)', (id) => {
