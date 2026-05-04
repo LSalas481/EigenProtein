@@ -154,6 +154,10 @@ export class UploadPanel {
         this.statusEl.className = 'upload-status upload-status--' + type;
     }
 
-    show() { this.container.style.display = ''; }
+    show() {
+        this.container.style.display = '';
+        this.submitBtn.disabled = false;
+        this._setStatus('', 'hidden');
+    }
     hide() { this.container.style.display = 'none'; }
 }
