@@ -1,5 +1,5 @@
 export class Controls {
-    constructor(stateManager, audioEngine) {
+    constructor(stateManager, audioEngine, signal) {
         this.state = stateManager;
         this.audioEngine = audioEngine;
         
@@ -11,27 +11,27 @@ export class Controls {
         
         this.slider.max = this.state.totalFrames - 1;
         
-        this.bindEvents();
+        this.bindEvents(signal);
         this.state.subscribe(this.update.bind(this));
     }
 
-    bindEvents() {
+    bindEvents(signal) {
         this.playBtn.addEventListener("click", () => {
             this.audioEngine.resume();
             this.state.togglePlay();
-        });
+        }, { signal });
 
         this.slider.addEventListener("input", (e) => {
             this.state.setFrame(parseInt(e.target.value, 10));
-        });
+        }, { signal });
 
         this.tempoSelect.addEventListener("change", (e) => {
             this.state.setTempo(e.target.value);
-        });
-        
+        }, { signal });
+
         this.soundModeSelect.addEventListener("change", (e) => {
             this.audioEngine.setSoundMode(e.target.value);
-        });
+        }, { signal });
     }
 
     update(state) {

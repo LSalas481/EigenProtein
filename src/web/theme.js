@@ -1,4 +1,4 @@
-export function initTheme(graph, proteinViewer) {
+export function initTheme(graph, proteinViewer, signal) {
     const saved = localStorage.getItem('theme') ?? 'light';
     document.documentElement.setAttribute('data-theme', saved);
 
@@ -17,5 +17,5 @@ export function initTheme(graph, proteinViewer) {
         toggleBtn.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
         graph.setTheme(next === 'dark');
         proteinViewer.setTheme(next === 'dark');
-    });
+    }, { signal });
 }

@@ -151,8 +151,8 @@ export class UploadPanel {
             this.hide();
             await this.onSuccess();
         } catch (err) {
+            this.show();
             this._setStatus('Error: ' + err.message, 'error');
-            this.submitBtn.disabled = false;
         }
     }
 

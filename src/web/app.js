@@ -22,43 +22,65 @@ async function tryFetchData() {
 }
 
 function hideViz() {
-    document.getElementById('controls-container').style.display = 'none';
-    document.querySelector('.panels').style.display = 'none';
+    document.querySelector('main').style.display = 'none';
+}
+
+let activeStateManager = null;
+let activeController   = null;
+
+function teardownVisualization() {
+    if (activeController) { activeController.abort(); activeController = null; }
+    if (activeStateManager) {
+        if (activeStateManager.isPlaying) activeStateManager.togglePlay();
+        activeStateManager = null;
+    }
+    document.getElementById('pca-container').replaceChildren();
+    document.getElementById('protein-container').replaceChildren();
+    hideViz();
 }
 
 async function initVisualization(pcaData, proteinFrames, pdbText) {
-    document.getElementById('controls-container').style.display = '';
-    document.querySelector('.panels').style.display = '';
+    document.querySelector('main').style.display = '';
+
+    const controller   = new AbortController();
+    activeController   = controller;
+    const { signal }   = controller;
 
     const audioEngine  = new AudioEngine();
     const noteMapper   = new NoteMapper(audioEngine, document.getElementById('pca-container'));
     const rhythmEngine = new RhythmEngine(audioEngine, noteMapper);
 
     const stateManager  = new PlaybackManager(pcaData, noteMapper, audioEngine, rhythmEngine);
+    activeStateManager  = stateManager;
     const graph         = new PCAGraph('pca-container', pcaData, stateManager, noteMapper);
     const proteinViewer = new ProteinViewer('protein-container', proteinFrames, pdbText, stateManager);
-    const controls      = new Controls(stateManager, audioEngine);
+    const controls      = new Controls(stateManager, audioEngine, signal);
 
-    initTheme(graph, proteinViewer);
+    initTheme(graph, proteinViewer, signal);
     stateManager.setFrame(0);
 
     console.log('PCA Animation initialized', pcaData.metadata);
 }
 
+let uploadPanel;
+
 async function init() {
     hideViz();
 
-    const uploadPanel = new UploadPanel('upload-container', async () => {
+    uploadPanel = new UploadPanel('upload-container', async () => {
         const data = await tryFetchData();
-        if (data) await initVisualization(data.pcaData, data.proteinFrames, data.pdbText);
+        if (!data) throw new Error('Could not load visualization data after upload');
+        await initVisualization(data.pcaData, data.proteinFrames, data.pdbText);
     });
 
     uploadPanel.show();
-
-    document.getElementById('load-sim-btn').addEventListener('click', () => {
-        hideViz();
-        uploadPanel.show();
-    });
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', () => {
+    init();
+
+    document.getElementById('load-sim-btn').addEventListener('click', () => {
+        try { teardownVisualization(); } catch (e) { console.error('teardown error:', e); }
+        uploadPanel.show();
+    });
+});
