@@ -15,10 +15,10 @@ The script prefers the conda environment at `~/miniforge3/envs/MD-Analysis/`. To
 python run_pipeline.py
 
 # Frontend only (after pca_data.json exists)
-cd src/web && python -m http.server 8000
+python src/web/server.py
 ```
 
-**Dependencies:** `mdtraj scikit-learn numpy python-dotenv`
+**Dependencies:** `mdtraj scikit-learn numpy python-dotenv fastapi uvicorn python-multipart`
 
 **Configuration:** All file paths are set in `.env`:
 - `DCD_PATH` — trajectory file (DCD format)
