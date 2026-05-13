@@ -9,6 +9,8 @@ class MDTrajRepository(ITrajectoryRepository):
         traj = md.load(dcd_path, top=pdb_path)
         traj = traj.remove_solvent()
         backbone = traj.top.select('backbone')
+        if len(backbone) == 0:
+            raise ValueError("No backbone atoms found in the topology. Please provide a standard protein PDB.")
         traj.superpose(traj, 0, atom_indices=backbone)
         return traj
 
