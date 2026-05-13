@@ -1,0 +1,7 @@
+mdtraj
+scikit-learn
+numpy
+python-dotenv
+fastapi
+uvicorn
+python-multipart

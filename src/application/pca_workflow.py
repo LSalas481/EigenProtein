@@ -1,6 +1,9 @@
 import json
 import numpy as np
 import os
+
+from sklearn.preprocessing import MinMaxScaler
+
 from src.domain.interfaces import ITrajectoryRepository, IDimensionalityReduction, IClustering
 
 class PCAAnimationPipeline:
@@ -9,22 +12,43 @@ class PCAAnimationPipeline:
         self.dim_red = dim_red
         self.clusterer = clusterer
 
-    def execute(self, dcd_path: str, pdb_path: str, output_path: str, progress_cb=None):
+    def execute(
+        self,
+        dcd_path: str,
+        pdb_path: str,
+        output_path: str,
+        progress_cb=None,
+        *,
+        feature_scaling: str = "none",
+    ):
         def progress(msg: str):
             print(msg)
             if progress_cb:
                 progress_cb(msg)
 
         progress("Loading trajectory…")
-        positions = self.repo.load_trajectory(dcd_path, pdb_path)
+        positions_raw = self.repo.load_trajectory(dcd_path, pdb_path)
         progress("Loading full-atom protein frames…")
         protein_coords, pdb_string, dssp_data = self.repo.load_protein_frames(dcd_path, pdb_path)
 
+        if feature_scaling not in ("none", "min_max"):
+            raise ValueError(f"feature_scaling must be 'none' or 'min_max', got {feature_scaling!r}")
+
+        x = np.asarray(positions_raw, dtype=np.float64)
+        if feature_scaling == "min_max":
+            progress("Min–max scaling backbone features per dimension ([0, 1]) for clustering & PCA…")
+            x = MinMaxScaler().fit_transform(x)
+
         progress("Running clustering on 3D coordinates…")
-        labels = self.clusterer.cluster(positions)
+        labels = self.clusterer.cluster(x)
 
         progress("Running PCA for visualization…")
-        pca_data = self.dim_red.reduce(positions)
+        pca_data = self.dim_red.reduce(x)
+
+        # RMSD from raw aligned backbone (nm → Å); independent of optional standardization for clustering.
+        ref = positions_raw[0]
+        rmsd_nm = np.sqrt(np.mean((positions_raw - ref) ** 2, axis=1))
+        rmsd_all = rmsd_nm * 10.0
 
         progress("Formatting output…")
         # Calculate centroids of the 2D PCA data for visualization purposes
@@ -63,6 +87,7 @@ class PCAAnimationPipeline:
                 "pc1": round(float(pca_data[idx][0]), 3),
                 "pc2": round(float(pca_data[idx][1]), 3),
                 "cluster": int(labels[idx]),
+                "rmsd": round(float(rmsd_all[idx]), 6),
                 "dssp": {
                     "helix": round(helix, 3),
                     "sheet": round(sheet, 3),
@@ -76,7 +101,9 @@ class PCAAnimationPipeline:
                 "downsampled_frames": len(frames),
                 "components": ["PC1", "PC2"],
                 "k_clusters": len(clusters),
-                "downsample_factor": downsample_factor
+                "downsample_factor": downsample_factor,
+                "rmsd_unit": "angstrom",
+                "feature_scaling": feature_scaling,
             },
             "clusters": clusters,
             "frames": frames

@@ -31,12 +31,40 @@ export class NoteMapper {
         }
     }
 
+    /** Drop note mappings for cluster ids that no longer exist after re-clustering. */
+    syncClusterKeys(clusterIds) {
+        const allowed = new Set((clusterIds || []).map(String));
+        const next = {};
+        for (const [k, v] of Object.entries(this.noteAssignments)) {
+            if (allowed.has(k)) next[k] = v;
+        }
+        this.noteAssignments = next;
+        this.saveAssignments();
+    }
+
+    /** Assign diatonic defaults for clusters that have no note after a re-run. */
+    ensureDefaultNotesForClusters(clusterIds) {
+        const defaults = [
+            'C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4',
+            'C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5',
+        ];
+        for (const id of (clusterIds || []).slice().sort((a, b) => a - b)) {
+            const key = String(id);
+            const cur = this.noteAssignments[key] ?? this.noteAssignments[id];
+            if (cur == null || cur === '') {
+                this.noteAssignments[key] = defaults[Number(id) % defaults.length];
+            }
+        }
+        this.saveAssignments();
+    }
+
     saveAssignments() {
         localStorage.setItem('haPepNoteArrangement', JSON.stringify(this.noteAssignments));
     }
 
     playNoteForCluster(clusterId, gainMultiplier = 1.0, duration = 0.4) {
-        const noteName = this.noteAssignments[clusterId];
+        const noteName =
+            this.noteAssignments[clusterId] ?? this.noteAssignments[String(clusterId)];
         if (noteName) {
             this.audioEngine.playNoteByName(noteName, gainMultiplier, duration);
         }

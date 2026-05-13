@@ -37,6 +37,23 @@ const PATTERNS = [
         { semis: 4, dur: BEAT * 0.20, gap: BEAT * 0.05 },
         { semis: 7, dur: BEAT * 0.20, gap: BEAT * 0.05 },
     ],
+
+    // Clusters 5–9 — shorter motifs so every cluster id has its own pattern slot (k up to 10)
+    [{ semis: 0, dur: BEAT * 0.5, gap: BEAT * 0.1 }],
+    [
+        { semis: 0, dur: BEAT * 0.35, gap: BEAT * 0.05 },
+        { semis: 4, dur: BEAT * 0.35, gap: BEAT * 0.05 },
+    ],
+    [
+        { semis: 0, dur: BEAT * 0.25, gap: BEAT * 0.04 },
+        { semis: 7, dur: BEAT * 0.25, gap: BEAT * 0.04 },
+    ],
+    [{ semis: 0, dur: BEAT * 0.4, gap: BEAT * 0.08 }, { semis: 2, dur: BEAT * 0.35, gap: BEAT * 0.07 }],
+    [
+        { semis: 0, dur: BEAT * 0.22, gap: BEAT * 0.04 },
+        { semis: 4, dur: BEAT * 0.22, gap: BEAT * 0.04 },
+        { semis: 7, dur: BEAT * 0.22, gap: BEAT * 0.04 },
+    ],
 ];
 
 export class RhythmEngine {

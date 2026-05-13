@@ -108,6 +108,30 @@ main {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 8px;
+    flex-wrap: wrap;
+}
+
+.rmsd-track-root {
+    flex: 1 1 280px;
+    min-width: 200px;
+    min-height: 120px;
+}
+
+.frame-readout {
+    font-size: 0.9rem;
+    color: var(--text);
+    white-space: nowrap;
+    /* Keep controls-row width stable while frame number increments. */
+    width: 10ch;
+    flex: 0 0 10ch;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+#frame-display {
+    display: inline-block;
+    width: 5ch;
+    text-align: right;
 }
 
 button {
@@ -185,6 +209,77 @@ button:hover {
     max-width: 520px;
     width: 100%;
     box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+
+.upload-panel--wide {
+    max-width: 920px;
+}
+
+.upload-k-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.upload-k-row .upload-field--inline {
+    flex: 1 1 200px;
+    margin-bottom: 0;
+}
+
+.upload-secondary-btn {
+    padding: 0.45rem 0.9rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.upload-standardize-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+.upload-standardize-row input[type='checkbox'] {
+    margin-top: 0.2rem;
+    flex-shrink: 0;
+}
+
+.upload-standardize-label {
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1.35;
+    cursor: pointer;
+    color: var(--text);
+}
+
+.db-score-chart {
+    margin-top: 1rem;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    min-height: 260px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.db-score-chart-inner {
+    width: 100%;
+    min-height: 220px;
+    overflow: visible;
+}
+
+.db-score-chart-title {
+    margin: 0 0 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 600;
 }
 
 .upload-panel h2 {

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HA-Pep-1 PCA Animation</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20260216">
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <script src="https://3dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
 </head>
@@ -28,9 +28,9 @@
         </div>
         <div id="controls-container">
             <button id="play-pause-btn">Play</button>
-            <div class="slider-container">
-                <label for="time-slider">Frame: <span id="frame-display">0</span></label>
-                <input type="range" id="time-slider" min="0" max="100" value="0">
+            <div id="rmsd-track-root" class="rmsd-track-root" aria-label="RMSD trajectory scrubber"></div>
+            <div class="frame-readout">
+                <span>Frame: <span id="frame-display">0</span></span>
             </div>
             <div class="tempo-container">
                 <label for="tempo-select">Tempo:</label>
@@ -52,6 +52,6 @@
             </div>
         </div>
     </main>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="app.js?v=20260216"></script>
 </body>
 </html>

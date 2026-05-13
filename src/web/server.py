@@ -7,17 +7,42 @@ import uuid
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.requests import Request
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 
 from src.infrastructure.mdtraj_repo import MDTrajRepository
 from src.infrastructure.sklearn_strategies import PCAStrategy, KMeansStrategy, BisectingKMeansStrategy
+from src.infrastructure.cluster_metrics import davies_bouldin_sweep
 from src.application.pca_workflow import PCAAnimationPipeline
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
 
 app = FastAPI()
+
+
+@app.middleware("http")
+async def disable_static_asset_cache(request: Request, call_next):
+    """Avoid stale frontend/data assets after each re-run."""
+    response = await call_next(request)
+    if request.url.path.startswith("/api"):
+        return response
+    path = request.url.path
+    if (
+        path.endswith(".js")
+        or path.endswith(".css")
+        or path.endswith(".html")
+        or path.endswith(".json")
+        or path.endswith(".bin")
+        or path.endswith(".pdb")
+        or path in ("/", "/index.html")
+    ):
+        response.headers["Cache-Control"] = "no-store, max-age=0, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
 
 # API routes must be defined before the static-files mount so FastAPI
 # matches /api/* before passing requests to StaticFiles.
@@ -30,14 +55,106 @@ CLUSTERERS = {"kmeans", "bisecting"}
 # the single-producer (pipeline thread) / single-consumer (HTTP handler) pattern here.
 _jobs: dict[str, dict] = {}
 
+# Latest successful upload bytes (session-local); used when POST /api/upload omits files.
+_cache_lock = threading.Lock()
+_upload_cache: dict[str, bytes | None] = {"pdb": None, "dcd": None}
+
+
+def _parse_seed(random_state: str) -> tuple[int | None, JSONResponse | None]:
+    seed = _random.randint(0, 2**31) if random_state.strip() == "" else None
+    if seed is None:
+        try:
+            seed = int(random_state)
+        except (TypeError, ValueError):
+            return None, JSONResponse(status_code=400, content={"error": "random_state must be an integer"})
+    return seed, None
+
+
+def _validate_clustering(clustering_type: str) -> JSONResponse | None:
+    if clustering_type not in CLUSTERERS:
+        return JSONResponse(
+            status_code=400,
+            content={"error": f"clustering_type must be one of {sorted(CLUSTERERS)}"},
+        )
+    return None
+
+
+def _parse_standardize(val: str | None) -> bool:
+    if val is None:
+        return False
+    return str(val).strip().lower() in ("1", "true", "yes", "on")
+
+
+async def _resolve_trajectory_bytes(
+    pdb_file: UploadFile | None,
+    dcd_file: UploadFile | None,
+) -> tuple[bytes, bytes] | JSONResponse:
+    pdb_bytes = await pdb_file.read() if pdb_file is not None else b""
+    dcd_bytes = await dcd_file.read() if dcd_file is not None else b""
+
+    if pdb_bytes and dcd_bytes:
+        return pdb_bytes, dcd_bytes
+
+    if not pdb_bytes and not dcd_bytes:
+        with _cache_lock:
+            cached_pdb = _upload_cache.get("pdb")
+            cached_dcd = _upload_cache.get("dcd")
+        if not cached_pdb or not cached_dcd:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "No trajectory cached; upload PDB and DCD or select files first."},
+            )
+        return cached_pdb, cached_dcd
+
+    return JSONResponse(
+        status_code=400,
+        content={"error": "Provide both PDB and DCD files, or omit both to reuse the last upload."},
+    )
+
+
+def _run_db_scores_worker(
+    pdb_bytes: bytes,
+    dcd_bytes: bytes,
+    clustering_type: str,
+    seed: int,
+    job_id: str,
+    *,
+    feature_scaling: str = "none",
+) -> None:
+    try:
+        _jobs[job_id]["progress"] = "Loading trajectory for DB scores…"
+
+        def progress(msg: str):
+            _jobs[job_id]["progress"] = msg
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pdb_path = os.path.join(tmpdir, 'topology.pdb')
+            dcd_path = os.path.join(tmpdir, 'trajectory.dcd')
+            with open(pdb_path, 'wb') as f:
+                f.write(pdb_bytes)
+            with open(dcd_path, 'wb') as f:
+                f.write(dcd_bytes)
+
+            progress("Computing Davies–Bouldin sweep (k=2…10)…")
+            repo = MDTrajRepository()
+            positions = repo.load_trajectory(dcd_path, pdb_path)
+            scores = davies_bouldin_sweep(
+                positions, clustering_type, seed, feature_scaling=feature_scaling
+            )
+
+        _jobs[job_id].update({"status": "done", "scores": scores})
+    except Exception as exc:
+        _jobs[job_id].update({"status": "error", "error": str(exc)})
+
 
 @app.post("/api/upload")
 async def upload(
-    pdb_file: UploadFile = File(...),
-    dcd_file: UploadFile = File(...),
+    pdb_file: UploadFile | None = File(None),
+    dcd_file: UploadFile | None = File(None),
     k_clusters: str = Form("5"),
     clustering_type: str = Form("kmeans"),
     random_state: str = Form(""),
+    standardize: str = Form("false"),
 ):
     try:
         k = int(k_clusters)
@@ -47,20 +164,19 @@ async def upload(
     if not 2 <= k <= 10:
         return JSONResponse(status_code=400, content={"error": "k_clusters must be between 2 and 10"})
 
-    if clustering_type not in CLUSTERERS:
-        return JSONResponse(status_code=400, content={"error": f"clustering_type must be one of {sorted(CLUSTERERS)}"})
+    err = _validate_clustering(clustering_type)
+    if err:
+        return err
 
-    seed = _random.randint(0, 2**31) if random_state.strip() == "" else None
-    if seed is None:
-        try:
-            seed = int(random_state)
-        except (TypeError, ValueError):
-            return JSONResponse(status_code=400, content={"error": "random_state must be an integer"})
+    seed, err = _parse_seed(random_state)
+    if err:
+        return err
 
-    # Read uploaded files eagerly before handing off to the thread —
-    # UploadFile's file object is not thread-safe after the request completes.
-    pdb_bytes = await pdb_file.read()
-    dcd_bytes = await dcd_file.read()
+    resolved = await _resolve_trajectory_bytes(pdb_file, dcd_file)
+    if isinstance(resolved, JSONResponse):
+        return resolved
+    pdb_bytes, dcd_bytes = resolved
+    std = _parse_standardize(standardize)
 
     job_id = str(uuid.uuid4())
     _jobs[job_id] = {"status": "running", "progress": "Initializing…"}
@@ -89,12 +205,51 @@ async def upload(
                 pipeline.execute(
                     dcd_path, pdb_path, output_path,
                     progress_cb=lambda msg: _jobs[job_id].update({"progress": msg}),
+                    feature_scaling=("min_max" if std else "none"),
                 )
+            with _cache_lock:
+                _upload_cache["pdb"] = pdb_bytes
+                _upload_cache["dcd"] = dcd_bytes
             _jobs[job_id]["status"] = "done"
         except Exception as exc:
             _jobs[job_id].update({"status": "error", "error": str(exc)})
 
     threading.Thread(target=run_pipeline, daemon=True).start()
+    return {"job_id": job_id}
+
+
+@app.post("/api/db-scores")
+async def db_scores(
+    pdb_file: UploadFile | None = File(None),
+    dcd_file: UploadFile | None = File(None),
+    clustering_type: str = Form("kmeans"),
+    random_state: str = Form(""),
+    standardize: str = Form("false"),
+):
+    err = _validate_clustering(clustering_type)
+    if err:
+        return err
+
+    seed, err = _parse_seed(random_state)
+    if err:
+        return err
+
+    resolved = await _resolve_trajectory_bytes(pdb_file, dcd_file)
+    if isinstance(resolved, JSONResponse):
+        return resolved
+    pdb_bytes, dcd_bytes = resolved
+    std = _parse_standardize(standardize)
+    fscale = "min_max" if std else "none"
+
+    job_id = str(uuid.uuid4())
+    _jobs[job_id] = {"status": "running", "progress": "Initializing DB sweep…"}
+
+    threading.Thread(
+        target=_run_db_scores_worker,
+        args=(pdb_bytes, dcd_bytes, clustering_type, seed, job_id),
+        kwargs={"feature_scaling": fscale},
+        daemon=True,
+    ).start()
     return {"job_id": job_id}
 
 

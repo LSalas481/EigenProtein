@@ -10,7 +10,7 @@ Molecular dynamics produces tens of thousands of frames of high-dimensional moti
 
 - **System:** HA-Pep-1 peptide, simulated unbound in solvent.
 - **Input:** A DCD trajectory and a solvated PDB topology.
-- **Source notebook:** Earlier exploratory work selected **k = 5** clusters as optimal (best Davies–Bouldin score over a sweep of k). That choice is hard-coded in `run_pipeline.py`.
+- **Clustering in app:** The upload UI supports K-Means or Bisecting K-Means with `k=2..10`, optional Davies–Bouldin sweep, and optional min-max feature scaling.
 - **Trajectory size:** ~13.7k frames; the pipeline downsamples by a factor of 2 for frontend performance.
 
 ## Architecture
@@ -56,7 +56,8 @@ The pipeline emits three artifacts into `src/web/data/`:
 | File | Contents |
 |---|---|
 | `pca_data.json` | Per-frame `{idx, pc1, pc2, cluster, dssp:{helix,sheet,coil}}` plus cluster centroids and metadata |
-| `protein_frames.json` | Flattened atom coordinates per (downsampled) frame, in Ångström |
+| `protein_frames_meta.json` | Metadata for binary coordinates (atom count, frame count, units) |
+| `protein_frames.bin` | Flattened float32 atom coordinates per (downsampled) frame, in Ångström |
 | `protein_topology.pdb` | Topology string for the 3Dmol viewer |
 
 ### Frontend behavior
@@ -71,14 +72,14 @@ The pipeline emits three artifacts into `src/web/data/`:
 
 ## Prerequisites
 
-- Python 3.x
-- Packages: `mdtraj`, `scikit-learn`, `numpy`, `python-dotenv`
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- Python 3.x (managed by uv)
 
 ```bash
-pip install mdtraj scikit-learn numpy python-dotenv
+uv --version
 ```
 
-`run.sh` will prefer the conda env at `~/miniforge3/envs/MD-Analysis/`; if missing it falls back to system `python3` and `pip install --user` the dependencies.
+`run.sh` is machine-agnostic and UV-first. It syncs dependencies into a local `.venv` using `uv sync`, then runs all commands through `uv run`.
 
 ## Configuration
 
@@ -111,11 +112,14 @@ Then open <http://localhost:8000>. `Ctrl+C` to stop.
 ### Running steps individually
 
 ```bash
-# Backend only — regenerates pca_data.json, protein_frames.json, protein_topology.pdb
-python run_pipeline.py
+# Backend only — regenerates pca_data.json, protein_frames_meta.json, protein_frames.bin, protein_topology.pdb
+uv run python run_pipeline.py
 
-# Frontend only — assumes the three data files already exist
-cd src/web && python -m http.server 8000
+# Frontend/API server only — assumes data files already exist
+uv run python src/web/server.py
+
+# Tests
+uv run pytest tests -q
 ```
 
 ## Extending the Pipeline
@@ -127,3 +131,24 @@ To add a new dimensionality reduction or clustering algorithm:
 3. Wire it into the constructor call in `run_pipeline.py`.
 
 `PCAAnimationPipeline` requires no changes — that's the point of the strategy interfaces.
+
+## Deployment Readiness
+
+The repository is now portable across machines:
+
+- No hardcoded absolute user paths are required to run.
+- Dependency management is centralized in `pyproject.toml` (UV-managed local `.venv`).
+- `run.sh` uses `uv sync` + `uv run` to avoid global environment pollution.
+- Runtime input paths come from `.env` (`DCD_PATH`, `PDB_PATH`, `OUTPUT_PATH`) or upload UI files.
+
+### Quick deployment checklist
+
+1. Install UV.
+2. Clone the repo and `cd` into it.
+3. Run `./run.sh` (it creates/syncs `.venv` automatically).
+4. Or manually run `uv sync`.
+5. Optionally set `.env` for pre-run backend generation.
+6. Start app: `./run.sh` or `uv run python src/web/server.py`.
+7. Open [http://localhost:8000](http://localhost:8000).
+
+For a fuller operator-oriented guide, see `DEPLOYMENT.md`.
