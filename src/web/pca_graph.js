@@ -1,5 +1,5 @@
 export class PCAGraph {
-    constructor(containerId, data, stateManager, noteMapper) {
+    constructor(containerId, data, stateManager, noteMapper, colorScale) {
         this.container = document.getElementById(containerId);
         this.data = data;
         this.state = stateManager;
@@ -9,7 +9,7 @@ export class PCAGraph {
         this.width = this.container.clientWidth - this.margin.left - this.margin.right;
         this.height = this.container.clientHeight - this.margin.top - this.margin.bottom;
 
-        this.colorScale = d3.scaleOrdinal(d3.schemeCategory10);
+        this.colorScale = colorScale;
         this.trailFill = 'black';
         this.trailStroke = 'white';
 
@@ -77,18 +77,33 @@ export class PCAGraph {
             .style("text-anchor", "middle")
             .text("PC2");
 
-        // Static background dots
-        this.svg.append("g")
-            .selectAll("dot")
-            .data(this.data.frames)
-            .enter()
-            .append("circle")
-            .attr("cx", d => this.xScale(d.pc1))
-            .attr("cy", d => this.yScale(d.pc2))
-            .attr("r", 2)
-            .style("fill", d => this.colorScale(d.cluster))
-            .style("opacity", 0.3)
-            .style("pointer-events", "none");
+        // Static background dots rendered to a Canvas overlay — avoids creating
+        // thousands of SVG DOM nodes (1-2 s init cost) while keeping the SVG
+        // layer for interactive elements (arrows, centroids, trail).
+        const totalW   = this.width  + this.margin.left + this.margin.right;
+        const totalH   = this.height + this.margin.top  + this.margin.bottom;
+        const dpr      = window.devicePixelRatio || 1;
+        const canvasEl = document.createElement('canvas');
+        canvasEl.width  = totalW * dpr;
+        canvasEl.height = totalH * dpr;
+        canvasEl.style.cssText = `width:${totalW}px;height:${totalH}px;position:absolute;top:0;left:0;pointer-events:none`;
+        this.container.style.position = 'relative';
+        const svgEl = this.container.querySelector('svg');
+        svgEl.style.cssText = 'position:absolute;top:0;left:0';
+        this.container.insertBefore(canvasEl, svgEl);
+
+        const ctx = canvasEl.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.save();
+        ctx.translate(this.margin.left, this.margin.top);
+        ctx.globalAlpha = 0.3;
+        this.data.frames.forEach(d => {
+            ctx.fillStyle = this.colorScale(d.cluster);
+            ctx.beginPath();
+            ctx.arc(this.xScale(d.pc1), this.yScale(d.pc2), 2, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.restore();
 
         this.drawTransitions();
 

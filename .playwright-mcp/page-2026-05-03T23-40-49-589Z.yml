@@ -1,0 +1,19 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - heading "HA-Pep-1 PCA Sonification" [level=1] [ref=e3]
+    - button "🌙 Dark" [ref=e4] [cursor=pointer]
+  - generic [ref=e6]:
+    - heading "Load Trajectory" [level=2] [ref=e7]
+    - paragraph [ref=e8]: Upload a PDB topology file and a DCD trajectory file to begin.
+    - generic [ref=e9]:
+      - generic [ref=e10]:
+        - generic [ref=e11]: PDB Topology File
+        - button "PDB Topology File" [ref=e12]
+      - generic [ref=e13]:
+        - generic [ref=e14]: DCD Trajectory File
+        - button "DCD Trajectory File" [ref=e15]
+      - generic [ref=e16]:
+        - generic [ref=e17]: K-Means Clusters (2–10)
+        - spinbutton "K-Means Clusters (2–10)" [ref=e18]: "5"
+      - button "Run Analysis" [ref=e19] [cursor=pointer]
+  - main [ref=e20]

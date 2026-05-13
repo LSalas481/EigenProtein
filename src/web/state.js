@@ -24,7 +24,7 @@ export class PlaybackManager {
         this.angularVelocity = this._computeAngularVelocity();
         this.curvaturePeaks = this._precomputePeaks(this.angularVelocity, 8);
 
-        const sorted = Array.from(this.angularVelocity).filter(v => v > 0).sort((a, b) => a - b);
+        const sorted = this.angularVelocity.filter(v => v > 0).sort((a, b) => a - b);
         this.curvatureThreshold = sorted[Math.floor(sorted.length * 0.85)] ?? 0;
         this.maxAngularVelocity = sorted[sorted.length - 1] ?? 1;
 
@@ -69,8 +69,10 @@ export class PlaybackManager {
     }
 
     notify() {
+        const frame = this.frames[this.currentFrame];
         this.listeners.forEach(cb => cb({
             currentFrame: this.currentFrame,
+            cluster: frame ? frame.cluster : null,
             isPlaying: this.isPlaying,
         }));
     }

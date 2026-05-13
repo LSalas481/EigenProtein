@@ -10,11 +10,21 @@ import { UploadPanel }     from './upload.js';
 
 async function tryFetchData() {
     try {
-        const [pcaData, proteinFrames, pdbText] = await Promise.all([
+        const [pcaData, meta, binBuffer, pdbText] = await Promise.all([
             fetch('./data/pca_data.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-            fetch('./data/protein_frames.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+            fetch('./data/protein_frames_meta.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+            fetch('./data/protein_frames.bin').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
             fetch('./data/protein_topology.pdb').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }),
         ]);
+        // Build zero-copy Float32Array views — no JSON.parse for the large coordinate data.
+        const rawFloats       = new Float32Array(binBuffer);
+        const nFloatsPerFrame = meta.n_atoms * 3;
+        const proteinFrames   = {
+            metadata: meta,
+            frames: Array.from({ length: meta.downsampled_frames }, (_, i) =>
+                rawFloats.subarray(i * nFloatsPerFrame, (i + 1) * nFloatsPerFrame)
+            ),
+        };
         return { pcaData, proteinFrames, pdbText };
     } catch {
         return null;
@@ -50,10 +60,11 @@ async function initVisualization(pcaData, proteinFrames, pdbText) {
     const noteMapper   = new NoteMapper(audioEngine, document.getElementById('pca-container'));
     const rhythmEngine = new RhythmEngine(audioEngine, noteMapper);
 
+    const colorScale    = d3.scaleOrdinal(d3.schemeCategory10);
     const stateManager  = new PlaybackManager(pcaData, noteMapper, audioEngine, rhythmEngine);
     activeStateManager  = stateManager;
-    const graph         = new PCAGraph('pca-container', pcaData, stateManager, noteMapper);
-    const proteinViewer = new ProteinViewer('protein-container', proteinFrames, pdbText, stateManager);
+    const graph         = new PCAGraph('pca-container', pcaData, stateManager, noteMapper, colorScale);
+    const proteinViewer = new ProteinViewer('protein-container', proteinFrames, pdbText, stateManager, colorScale);
     const controls      = new Controls(stateManager, audioEngine, signal);
 
     initTheme(graph, proteinViewer, signal);

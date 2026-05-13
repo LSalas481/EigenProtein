@@ -1,12 +1,14 @@
 const LERP_FACTOR = 0.3;
 
 export class ProteinViewer {
-    constructor(containerId, proteinData, pdbString, stateManager) {
+    constructor(containerId, proteinData, pdbString, stateManager, colorScale) {
         this.container = document.getElementById(containerId);
         this.proteinData = proteinData;
         this.atoms = null;
         this.currentPos = null;
         this.viewer = null;
+        this.colorScale = colorScale;
+        this.currentColor = null;
 
         if (proteinData.frames.length !== stateManager.totalFrames) {
             console.warn(
@@ -51,7 +53,16 @@ export class ProteinViewer {
             this.atoms[i].y = this.currentPos[b + 1];
             this.atoms[i].z = this.currentPos[b + 2];
         }
-        this.viewer.setStyle({}, { cartoon: { colorscheme: 'ssJmol' } });
+        // setStyle must precede render() every frame: 3Dmol caches the cartoon
+        // spline mesh and only rebuilds it when setStyle is called, so render()
+        // alone re-draws stale geometry and the protein appears frozen.
+        const targetColor = this.colorScale(state.cluster);
+        if (!this.currentColor) {
+            this.currentColor = targetColor;
+        } else {
+            this.currentColor = d3.interpolateRgb(this.currentColor, targetColor)(LERP_FACTOR);
+        }
+        this.viewer.setStyle({}, { cartoon: { color: this.currentColor } });
         this.viewer.render();
     }
 

@@ -2,7 +2,24 @@
   "permissions": {
     "allow": [
       "WebFetch(domain:3dmol.org)",
-      "WebSearch"
+      "WebSearch",
+      "mcp__plugin_playwright_playwright__browser_navigate",
+      "mcp__plugin_playwright_playwright__browser_snapshot",
+      "mcp__plugin_playwright_playwright__browser_evaluate",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(node --check /Users/liamsalas/Library/CloudStorage/OneDrive-MilwaukeeSchoolofEngineering/Bioinformatics/HAPep_PCA_Animation/.worktrees/feature/file-upload-pipeline/src/web/upload.js)",
+      "Bash(node --check /Users/liamsalas/Library/CloudStorage/OneDrive-MilwaukeeSchoolofEngineering/Bioinformatics/HAPep_PCA_Animation/.worktrees/feature/file-upload-pipeline/src/web/app.js)",
+      "mcp__plugin_playwright_playwright__browser_take_screenshot",
+      "Bash(uv run *)",
+      "Bash(xargs kill *)",
+      "mcp__plugin_playwright_playwright__browser_click",
+      "Bash(curl -s http://localhost:8000/upload.js)",
+      "mcp__plugin_playwright_playwright__browser_close",
+      "mcp__plugin_playwright_playwright__browser_select_option",
+      "mcp__plugin_playwright_playwright__browser_file_upload",
+      "Bash(python3)",
+      "Bash(python3 -c ' *)"
     ]
   }
 }

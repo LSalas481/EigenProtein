@@ -147,12 +147,25 @@ export class UploadPanel {
             const res  = await fetch('/api/upload', { method: 'POST', body: fd });
             const body = await res.json();
             if (!res.ok) throw new Error(body.error || 'Server error ' + res.status);
+            // Server returns immediately with a job_id; poll for completion.
+            await this._pollUntilDone(body.job_id);
             this._setStatus('Done! Loading visualization…', 'done');
             this.hide();
             await this.onSuccess();
         } catch (err) {
             this.show();
             this._setStatus('Error: ' + err.message, 'error');
+        }
+    }
+
+    async _pollUntilDone(jobId) {
+        while (true) {
+            await new Promise(r => setTimeout(r, 2000));
+            const r   = await fetch(`/api/status/${jobId}`);
+            const job = await r.json();
+            if (job.status === 'done')  return;
+            if (job.status === 'error') throw new Error(job.error ?? 'Pipeline failed');
+            this._setStatus(`Running: ${job.progress ?? '…'}`, 'running');
         }
     }
 

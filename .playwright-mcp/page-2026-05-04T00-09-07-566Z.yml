@@ -1,0 +1,30 @@
+- generic [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - button "↻ Load Simulation" [active] [ref=e4] [cursor=pointer]
+      - heading "HA-Pep-1 PCA Sonification" [level=1] [ref=e5]
+    - button "🌙 Dark" [ref=e6] [cursor=pointer]
+  - generic [ref=e8]:
+    - heading "Load Trajectory" [level=2] [ref=e9]
+    - paragraph [ref=e10]: Upload a PDB topology file and a DCD trajectory file to begin.
+    - generic [ref=e11]:
+      - generic [ref=e12]:
+        - generic [ref=e13]: PDB Topology File
+        - button "PDB Topology File" [ref=e14]
+      - generic [ref=e15]:
+        - generic [ref=e16]: DCD Trajectory File
+        - button "DCD Trajectory File" [ref=e17]
+      - generic [ref=e18]:
+        - generic [ref=e19]: Clustering Algorithm
+        - combobox "Clustering Algorithm" [ref=e20]:
+          - option "K-Means"
+          - option "Bisecting K-Means" [selected]
+      - generic [ref=e21]:
+        - generic [ref=e22]: Clusters (k)
+        - spinbutton "Clusters (k)" [ref=e23]: "7"
+      - generic [ref=e24]:
+        - generic [ref=e25]: Random State (blank = random)
+        - spinbutton "Random State (blank = random)" [ref=e26]: "42"
+      - button "Generate Simulation" [disabled] [ref=e27]
+    - generic [ref=e29]: Done! Loading visualization…
+  - main [ref=e28]

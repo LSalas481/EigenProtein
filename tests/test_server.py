@@ -48,19 +48,34 @@ class TestUploadValidation(unittest.TestCase):
         self.assertEqual(res.status_code, 400)
 
     @patch("src.web.server.PCAAnimationPipeline")
-    def test_successful_upload_returns_200(self, MockPipeline):
+    def test_successful_upload_returns_job_id(self, MockPipeline):
+        # Upload now returns immediately with a job_id; pipeline runs in a background thread.
         MockPipeline.return_value.execute.return_value = None
         res = _post(pdb=b"ATOM  ", dcd=b"DRMS", k="5")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json()["status"], "ok")
-        MockPipeline.return_value.execute.assert_called_once()
+        job_id = res.json().get("job_id")
+        self.assertIsNotNone(job_id, "response should contain job_id")
 
     @patch("src.web.server.PCAAnimationPipeline")
-    def test_pipeline_exception_returns_500(self, MockPipeline):
+    def test_status_reflects_pipeline_exception(self, MockPipeline):
+        # Pipeline errors are reported via GET /api/status/{job_id}, not the upload response.
+        import time
         MockPipeline.return_value.execute.side_effect = RuntimeError("bad traj")
         res = _post(pdb=b"ATOM  ", dcd=b"DRMS", k="5")
-        self.assertEqual(res.status_code, 500)
-        self.assertIn("bad traj", res.json()["error"])
+        self.assertEqual(res.status_code, 200)
+        job_id = res.json()["job_id"]
+        # Poll until the background thread finishes (bounded by 5 s in tests).
+        for _ in range(25):
+            status = client.get(f"/api/status/{job_id}").json()
+            if status["status"] in ("done", "error"):
+                break
+            time.sleep(0.2)
+        self.assertEqual(status["status"], "error")
+        self.assertIn("bad traj", status["error"])
+
+    def test_status_unknown_job_returns_404(self):
+        res = client.get("/api/status/nonexistent-id")
+        self.assertEqual(res.status_code, 404)
 
 if __name__ == "__main__":
     unittest.main()
