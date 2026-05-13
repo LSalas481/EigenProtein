@@ -16,8 +16,23 @@ from src.infrastructure.sklearn_strategies import PCAStrategy, KMeansStrategy, B
 from src.infrastructure.cluster_metrics import davies_bouldin_sweep
 from src.application.pca_workflow import PCAAnimationPipeline
 
+import shutil
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
+UPLOAD_DIR = os.path.join(DATA_DIR, 'uploads')
+
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+# Clear the uploads/ directory on server startup to prevent disk space leaks over time.
+for filename in os.listdir(UPLOAD_DIR):
+    filepath = os.path.join(UPLOAD_DIR, filename)
+    try:
+        if os.path.isfile(filepath) or os.path.islink(filepath):
+            os.unlink(filepath)
+        elif os.path.isdir(filepath):
+            shutil.rmtree(filepath)
+    except Exception as e:
+        pass
 
 app = FastAPI()
 
@@ -55,9 +70,9 @@ CLUSTERERS = {"kmeans", "bisecting"}
 # the single-producer (pipeline thread) / single-consumer (HTTP handler) pattern here.
 _jobs: dict[str, dict] = {}
 
-# Latest successful upload bytes (session-local); used when POST /api/upload omits files.
+# Latest successful upload file paths (session-local); used when POST /api/upload omits files.
 _cache_lock = threading.Lock()
-_upload_cache: dict[str, bytes | None] = {"pdb": None, "dcd": None}
+_upload_cache: dict[str, str | None] = {"pdb": None, "dcd": None}
 
 
 def _parse_seed(random_state: str) -> tuple[int | None, JSONResponse | None]:
@@ -85,21 +100,29 @@ def _parse_standardize(val: str | None) -> bool:
     return str(val).strip().lower() in ("1", "true", "yes", "on")
 
 
-async def _resolve_trajectory_bytes(
+async def _resolve_trajectory_paths(
     pdb_file: UploadFile | None,
     dcd_file: UploadFile | None,
-) -> tuple[bytes, bytes] | JSONResponse:
-    pdb_bytes = await pdb_file.read() if pdb_file is not None else b""
-    dcd_bytes = await dcd_file.read() if dcd_file is not None else b""
+    job_id: str,
+) -> tuple[str, str] | JSONResponse:
+    if pdb_file is not None and dcd_file is not None:
+        job_dir = os.path.join(UPLOAD_DIR, job_id)
+        os.makedirs(job_dir, exist_ok=True)
+        pdb_path = os.path.join(job_dir, "topology.pdb")
+        dcd_path = os.path.join(job_dir, "trajectory.dcd")
 
-    if pdb_bytes and dcd_bytes:
-        return pdb_bytes, dcd_bytes
+        with open(pdb_path, "wb") as f_out:
+            shutil.copyfileobj(pdb_file.file, f_out)
+        with open(dcd_path, "wb") as f_out:
+            shutil.copyfileobj(dcd_file.file, f_out)
 
-    if not pdb_bytes and not dcd_bytes:
+        return pdb_path, dcd_path
+
+    if pdb_file is None and dcd_file is None:
         with _cache_lock:
             cached_pdb = _upload_cache.get("pdb")
             cached_dcd = _upload_cache.get("dcd")
-        if not cached_pdb or not cached_dcd:
+        if not cached_pdb or not cached_dcd or not os.path.exists(cached_pdb) or not os.path.exists(cached_dcd):
             return JSONResponse(
                 status_code=400,
                 content={"error": "No trajectory cached; upload PDB and DCD or select files first."},
@@ -113,8 +136,8 @@ async def _resolve_trajectory_bytes(
 
 
 def _run_db_scores_worker(
-    pdb_bytes: bytes,
-    dcd_bytes: bytes,
+    pdb_path: str,
+    dcd_path: str,
     clustering_type: str,
     seed: int,
     job_id: str,
@@ -127,20 +150,12 @@ def _run_db_scores_worker(
         def progress(msg: str):
             _jobs[job_id]["progress"] = msg
 
-        with tempfile.TemporaryDirectory() as tmpdir:
-            pdb_path = os.path.join(tmpdir, 'topology.pdb')
-            dcd_path = os.path.join(tmpdir, 'trajectory.dcd')
-            with open(pdb_path, 'wb') as f:
-                f.write(pdb_bytes)
-            with open(dcd_path, 'wb') as f:
-                f.write(dcd_bytes)
-
-            progress("Computing Davies–Bouldin sweep (k=2…10)…")
-            repo = MDTrajRepository()
-            positions = repo.load_trajectory(dcd_path, pdb_path)
-            scores = davies_bouldin_sweep(
-                positions, clustering_type, seed, feature_scaling=feature_scaling
-            )
+        progress("Computing Davies–Bouldin sweep (k=2…10)…")
+        repo = MDTrajRepository()
+        positions = repo.load_trajectory(dcd_path, pdb_path)
+        scores = davies_bouldin_sweep(
+            positions, clustering_type, seed, feature_scaling=feature_scaling
+        )
 
         _jobs[job_id].update({"status": "done", "scores": scores})
     except Exception as exc:
@@ -172,44 +187,36 @@ async def upload(
     if err:
         return err
 
-    resolved = await _resolve_trajectory_bytes(pdb_file, dcd_file)
+    job_id = str(uuid.uuid4())
+    resolved = await _resolve_trajectory_paths(pdb_file, dcd_file, job_id)
     if isinstance(resolved, JSONResponse):
         return resolved
-    pdb_bytes, dcd_bytes = resolved
+    pdb_path, dcd_path = resolved
     std = _parse_standardize(standardize)
 
-    job_id = str(uuid.uuid4())
     _jobs[job_id] = {"status": "running", "progress": "Initializing…"}
 
     def run_pipeline():
         try:
-            with tempfile.TemporaryDirectory() as tmpdir:
-                pdb_path = os.path.join(tmpdir, 'topology.pdb')
-                dcd_path = os.path.join(tmpdir, 'trajectory.dcd')
-                with open(pdb_path, 'wb') as f:
-                    f.write(pdb_bytes)
-                with open(dcd_path, 'wb') as f:
-                    f.write(dcd_bytes)
-
-                output_path = os.path.join(DATA_DIR, 'pca_data.json')
-                clusterer = (
-                    KMeansStrategy(n_clusters=k, random_state=seed)
-                    if clustering_type == "kmeans"
-                    else BisectingKMeansStrategy(n_clusters=k, random_state=seed)
-                )
-                pipeline = PCAAnimationPipeline(
-                    repo=MDTrajRepository(),
-                    dim_red=PCAStrategy(n_components=2, random_state=seed),
-                    clusterer=clusterer,
-                )
-                pipeline.execute(
-                    dcd_path, pdb_path, output_path,
-                    progress_cb=lambda msg: _jobs[job_id].update({"progress": msg}),
-                    feature_scaling=("min_max" if std else "none"),
-                )
+            output_path = os.path.join(DATA_DIR, 'pca_data.json')
+            clusterer = (
+                KMeansStrategy(n_clusters=k, random_state=seed)
+                if clustering_type == "kmeans"
+                else BisectingKMeansStrategy(n_clusters=k, random_state=seed)
+            )
+            pipeline = PCAAnimationPipeline(
+                repo=MDTrajRepository(),
+                dim_red=PCAStrategy(n_components=2, random_state=seed),
+                clusterer=clusterer,
+            )
+            pipeline.execute(
+                dcd_path, pdb_path, output_path,
+                progress_cb=lambda msg: _jobs[job_id].update({"progress": msg}),
+                feature_scaling=("min_max" if std else "none"),
+            )
             with _cache_lock:
-                _upload_cache["pdb"] = pdb_bytes
-                _upload_cache["dcd"] = dcd_bytes
+                _upload_cache["pdb"] = pdb_path
+                _upload_cache["dcd"] = dcd_path
             _jobs[job_id]["status"] = "done"
         except Exception as exc:
             _jobs[job_id].update({"status": "error", "error": str(exc)})
@@ -234,19 +241,19 @@ async def db_scores(
     if err:
         return err
 
-    resolved = await _resolve_trajectory_bytes(pdb_file, dcd_file)
+    job_id = str(uuid.uuid4())
+    resolved = await _resolve_trajectory_paths(pdb_file, dcd_file, job_id)
     if isinstance(resolved, JSONResponse):
         return resolved
-    pdb_bytes, dcd_bytes = resolved
+    pdb_path, dcd_path = resolved
     std = _parse_standardize(standardize)
     fscale = "min_max" if std else "none"
 
-    job_id = str(uuid.uuid4())
     _jobs[job_id] = {"status": "running", "progress": "Initializing DB sweep…"}
 
     threading.Thread(
         target=_run_db_scores_worker,
-        args=(pdb_bytes, dcd_bytes, clustering_type, seed, job_id),
+        args=(pdb_path, dcd_path, clustering_type, seed, job_id),
         kwargs={"feature_scaling": fscale},
         daemon=True,
     ).start()
